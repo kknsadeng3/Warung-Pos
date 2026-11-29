@@ -162,7 +162,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   <p class="muted" style="margin-top:4px">Sistem kasir UMKM — berjalan offline</p>
   <div class="field"><label>Username</label><input id="loginUser" value="admin" autocomplete="username"></div>
   <div class="field"><label>Password</label><input id="loginPass" type="password" value="1234" autocomplete="current-password"></div>
-  <button onclick="login()">Masuk ke aplikasi</button>
+  <button id="loginButton" onclick="login()" disabled>Memuat keamanan...</button>
   <p class="tiny muted" style="margin-top:15px">Demo awal: admin / 1234 atau kasir / 1234</p>
   <p id="loginError" class="tiny" style="color:#c33d4d"></p>
    <p class="tiny muted">Data transaksi tersimpan di perangkat ini. Ganti password bawaan sebelum digunakan.</p>
@@ -328,7 +328,7 @@ function backupData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'appli
 function restoreData(ev){let file=ev.target.files[0];if(!file)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.products||!x.transactions||!x.settings)throw Error();if(!confirm('Pulihkan backup? Data saat ini akan diganti.'))return;db=x;save();load();go('dashboard');toast('Data berhasil dipulihkan.')}catch(e){alert('File backup tidak valid.')}ev.target.value=''};r.readAsText(file)}
 function exportCSV(){let rows=[['ID Transaksi','Tanggal','Waktu','Produk','Jumlah','Harga','Total Item','Metode','Total Transaksi','Kasir','Status']];db.transactions.forEach(t=>t.items.forEach(i=>rows.push([t.id,t.date,t.time,i.name,i.qty,i.price,i.qty*i.price,t.method,t.total,t.cashier,t.voided?'Dibatalkan':'Lunas'])));let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='laporan-transaksi-'+today()+'.csv';a.click();URL.revokeObjectURL(a.href)}
 function closeModal(){modalRoot.innerHTML=''}
-load().then(()=>{document.getElementById('payMethod').addEventListener('change',renderCart);if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}).catch(()=>{document.getElementById('loginError').textContent='Browser tidak mendukung penyimpanan password aman. Perbarui browser atau gunakan Chrome/Edge terbaru.';});
+load().then(()=>{document.getElementById('loginButton').disabled=false;document.getElementById('loginButton').textContent='Masuk ke aplikasi';document.getElementById('payMethod').addEventListener('change',renderCart);if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}).catch(()=>{document.getElementById('loginError').textContent='Browser tidak mendukung penyimpanan password aman. Perbarui browser atau gunakan Chrome/Edge terbaru.';});
 </script>
 </body>
 </html>
