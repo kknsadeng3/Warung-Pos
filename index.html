@@ -166,11 +166,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
    <button id="loginButton" onclick="login()" disabled>Memuat keamanan...</button>
   </div>
   <div id="passwordChangePanel" class="hidden" style="margin-top:16px">
-   <h2 style="font-size:17px;margin:0 0 8px">Buat password baru</h2>
-   <p class="tiny muted">Password awal tidak boleh digunakan. Buat password minimal 12 karakter sebelum melanjutkan.</p>
-   <div class="field"><label>Password baru</label><input id="newLoginPassword" type="password" autocomplete="new-password" maxlength="128"></div>
-   <div class="field"><label>Ulangi password baru</label><input id="confirmLoginPassword" type="password" autocomplete="new-password" maxlength="128"></div>
-   <button onclick="completeForcedPasswordChange()">Simpan password baru</button>
+   <h2 style="font-size:17px;margin:0 0 8px">Buat PIN baru</h2>
+   <p class="tiny muted">Gunakan PIN tepat 6 angka (0–9). Hindari tanggal lahir atau urutan angka sederhana.</p>
+   <div class="field"><label>PIN baru (6 angka)</label><input id="newLoginPassword" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" maxlength="6"></div>
+   <div class="field"><label>Ulangi PIN baru</label><input id="confirmLoginPassword" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" maxlength="6"></div>
+   <button onclick="completeForcedPasswordChange()">Simpan PIN baru</button>
    <p id="passwordChangeError" class="tiny" style="color:#c33d4d"></p>
   </div>
   <p id="loginError" class="tiny" style="color:#c33d4d"></p>
@@ -260,12 +260,12 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
     </div>
     <div class="card" style="margin-top:16px">
      <h3 class="section-title">Kelola akun login</h3>
-     <p class="muted">Gunakan password unik minimal 12 karakter. Password disimpan sebagai hash PBKDF2-SHA-256 dengan salt acak. Hindari memakai password yang sama dengan akun lain.</p>
+     <p class="muted">Gunakan PIN tepat 6 angka (0–9). PIN disimpan sebagai hash PBKDF2-SHA-256 dengan salt acak. Hindari tanggal lahir, angka berurutan, atau PIN yang sama dengan akun lain.</p>
      <div class="form-grid account-grid">
       <div><label>Username admin</label><input id="adminUsername" autocomplete="off"></div>
-      <div><label>Password admin baru</label><input id="adminPassword" type="password" placeholder="Masukkan password baru"></div>
+      <div><label>PIN admin baru (6 angka)</label><input id="adminPassword" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Masukkan PIN 6 angka"></div>
       <div><label>Username kasir</label><input id="cashierUsername" autocomplete="off"></div>
-      <div><label>Password kasir baru</label><input id="cashierPassword" type="password" placeholder="Masukkan password baru"></div>
+      <div><label>PIN kasir baru (6 angka)</label><input id="cashierPassword" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Masukkan PIN 6 angka"></div>
      </div>
      <button style="margin-top:14px" onclick="saveAccounts()">Simpan perubahan akun</button>
      <p class="footer-note">Catatan keamanan: hash password melindungi kredensial, bukan isi database. Data usaha masih disimpan di localStorage dan belum dienkripsi saat tersimpan. Perlindungan ini tidak dapat mengamankan perangkat yang sudah terinfeksi malware atau diakses administrator lain.</p>
@@ -279,8 +279,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 const KEY='warungpos_offline_v1';
 const SESSION_KEY='warungpos_login_session_v1';
 const LOGIN_GUARD_KEY='warungpos_login_guard_v1';
-const SESSION_MAX_AGE=8*60*60*1000;
-const SESSION_IDLE_LIMIT=15*60*1000;
 let pendingPasswordChange=null;
 const money=n=>'Rp'+Math.round(Number(n)||0).toLocaleString('id-ID');
 const today=()=>new Date().toISOString().slice(0,10);
@@ -297,10 +295,8 @@ function toast(s){let el=document.getElementById('toastRoot');el.innerHTML='<div
 function ensureActiveShift(){db.activeShifts ||= {};let shift=db.activeShifts[user.role];if(!shift||shift.closed){shift={id:uid(),cashier:user.name,role:user.role,startedAt:new Date().toISOString(),startedDate:today(),openingCash:0,closed:false};db.activeShifts[user.role]=shift;db.transactions.filter(t=>!t.shiftId&&t.date===today()&&t.cashier===user.name).forEach(t=>t.shiftId=shift.id);save()}return shift}
 function createLoginSession(name,role){const now=Date.now(),session={name,role,issuedAt:now,lastActivity:now};localStorage.setItem(SESSION_KEY,JSON.stringify(session));return session}
 function showAppSession(session){user={name:session.name,role:session.role};ensureActiveShift();document.getElementById('loginScreen').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('userLabel').textContent=user.role==='admin'?'Administrator · '+user.name:'Kasir · '+user.name;document.getElementById('cashierBadge').textContent='Kasir: '+user.name;applyRole();go('dashboard')}
-function validSession(saved){const now=Date.now();return !!(saved&&['admin','cashier'].includes(saved.role)&&db.accounts[saved.role]&&db.accounts[saved.role].username===saved.name&&Number.isFinite(saved.issuedAt)&&Number.isFinite(saved.lastActivity)&&saved.issuedAt<=now&&saved.lastActivity<=now&&now-saved.issuedAt<SESSION_MAX_AGE&&now-saved.lastActivity<SESSION_IDLE_LIMIT)}
+function validSession(saved){return !!(saved&&['admin','cashier'].includes(saved.role)&&db.accounts[saved.role]&&db.accounts[saved.role].username===saved.name)}
 function restoreLoginSession(){try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(validSession(saved)){showAppSession(saved);return true}}catch(e){}localStorage.removeItem(SESSION_KEY);return false}
-function touchLoginSession(){if(!user)return;try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(!validSession(saved)){logout();return}if(Date.now()-saved.lastActivity>60000){saved.lastActivity=Date.now();localStorage.setItem(SESSION_KEY,JSON.stringify(saved))}}catch(e){logout()}}
-function checkLoginSessionExpiry(){if(!user)return;try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(!validSession(saved)){logout();toast('Sesi berakhir. Silakan masuk kembali.')}}catch(e){logout()}}
 function loginGuard(){let g={attempts:0,lockedUntil:0};try{g={...g,...JSON.parse(localStorage.getItem(LOGIN_GUARD_KEY)||'{}')}}catch(e){}if(g.lockedUntil>Date.now())return {locked:true,seconds:Math.ceil((g.lockedUntil-Date.now())/1000)};if(g.lockedUntil&&g.lockedUntil<=Date.now())g={attempts:0,lockedUntil:0};return {locked:false,guard:g}}
 function recordLoginFailure(){const state=loginGuard();let g=state.guard||{attempts:0,lockedUntil:0};g.attempts=(g.attempts||0)+1;if(g.attempts>=5){g.attempts=0;g.lockedUntil=Date.now()+60000}localStorage.setItem(LOGIN_GUARD_KEY,JSON.stringify(g));return g.lockedUntil>Date.now()?Math.ceil((g.lockedUntil-Date.now())/1000):0}
 async function login(){const guard=loginGuard();if(guard.locked){document.getElementById('loginError').textContent='Terlalu banyak percobaan. Coba lagi dalam '+guard.seconds+' detik.';return}
@@ -308,10 +304,10 @@ async function login(){const guard=loginGuard();if(guard.locked){document.getEle
  for(const k of Object.keys(db.accounts)){if(db.accounts[k].username===u&&await passwordVerify(p,db.accounts[k].password)){role=k;break}}
  if(!role){const wait=recordLoginFailure();document.getElementById('loginError').textContent=wait?'Terlalu banyak percobaan. Coba lagi dalam '+wait+' detik.':'Username atau password salah.';return}
  localStorage.removeItem(LOGIN_GUARD_KEY);
- if(await passwordVerify(p,'1234')){pendingPasswordChange={name:u,role};document.getElementById('loginFields').classList.add('hidden');document.getElementById('passwordChangePanel').classList.remove('hidden');document.getElementById('passwordChangeError').textContent='Password awal terdeteksi. Anda wajib menggantinya.';return}
+ if(!/^[0-9]{6}$/.test(p)){pendingPasswordChange={name:u,role};document.getElementById('loginFields').classList.add('hidden');document.getElementById('passwordChangePanel').classList.remove('hidden');document.getElementById('passwordChangeError').textContent='Buat PIN baru tepat 6 angka untuk melanjutkan.';return}
  showAppSession(createLoginSession(u,role))
 }
-async function completeForcedPasswordChange(){if(!pendingPasswordChange)return;const p=document.getElementById('newLoginPassword').value,c=document.getElementById('confirmLoginPassword').value,err=document.getElementById('passwordChangeError');if(p.length<12){err.textContent='Gunakan password minimal 12 karakter.';return}if(p!==c){err.textContent='Konfirmasi password tidak sama.';return}if(await passwordVerify(p,'1234')){err.textContent='Jangan gunakan password awal.';return}const {name,role}=pendingPasswordChange;db.accounts[role].password=await passwordHash(p);save();pendingPasswordChange=null;document.getElementById('newLoginPassword').value='';document.getElementById('confirmLoginPassword').value='';showAppSession(createLoginSession(name,role))}
+async function completeForcedPasswordChange(){if(!pendingPasswordChange)return;const p=document.getElementById('newLoginPassword').value,c=document.getElementById('confirmLoginPassword').value,err=document.getElementById('passwordChangeError');if(!/^[0-9]{6}$/.test(p)){err.textContent='PIN harus tepat 6 angka (0–9).';return}if(p!==c){err.textContent='Konfirmasi PIN tidak sama.';return}const {name,role}=pendingPasswordChange;db.accounts[role].password=await passwordHash(p);save();pendingPasswordChange=null;document.getElementById('newLoginPassword').value='';document.getElementById('confirmLoginPassword').value='';showAppSession(createLoginSession(name,role))}
 function logout(){localStorage.removeItem(SESSION_KEY);user=null;cart=[];pendingPasswordChange=null;document.getElementById('app').classList.add('hidden');document.getElementById('loginScreen').classList.remove('hidden');document.getElementById('loginFields').classList.remove('hidden');document.getElementById('passwordChangePanel').classList.add('hidden');document.getElementById('loginPass').value='';document.getElementById('loginError').textContent='';}
 function applyRole(){document.querySelectorAll('.nav button').forEach(b=>{let adminOnly=['products','expenses','reports','settings'];b.classList.toggle('hidden',user.role!=='admin'&&adminOnly.includes(b.dataset.page))})}
 function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById('page-'+page).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let names={dashboard:'Dashboard',pos:'Kasir / Penjualan',products:'Produk & Stok',transactions:'Riwayat Transaksi',cashclose:'Tutup Kasir',expenses:'Pengeluaran',reports:'Laporan',settings:'Pengaturan'};document.getElementById('pageTitle').textContent=names[page];if(page==='dashboard')renderDashboard();if(page==='pos')renderPOS();if(page==='products')renderProducts();if(page==='transactions')renderTransactions();if(page==='cashclose')renderCashClose();if(page==='expenses')renderExpenses();if(page==='reports'){setThisMonth(false);renderReports()}if(page==='settings')renderSettings()}
@@ -442,7 +438,7 @@ function renderSettings(){autoPrintReceipt.checked=db.settings.autoPrintReceipt!
 function savePrintSettings(silent=false){db.settings.autoPrintReceipt=autoPrintReceipt.checked;db.settings.receiptWidth=receiptWidth.value==='80mm'?'80mm':'58mm';save();const help=document.getElementById('autoPrintHelp');if(help)help.textContent=db.settings.autoPrintReceipt?'Auto Print aktif: dialog cetak akan terbuka setelah transaksi.':'Auto Print nonaktif: struk tetap dapat dicetak manual dari transaksi.';if(!silent)toast('Pengaturan printer disimpan.')}
 function printTestReceipt(){const demo={id:'TES-PRINTER',date:today(),time:new Date().toLocaleTimeString('id-ID'),cashier:user.name,items:[{name:'Contoh barang',qty:1,price:10000}],subtotal:10000,discount:0,total:10000,method:'Tunai',cash:10000,change:0};const win=window.open('','_blank','width=420,height=700');if(!win)return toast('Popup cetak diblokir. Izinkan popup aplikasi ini.');win.document.open();win.document.write(receiptMarkup(demo));win.document.close()}
 function saveSettings(){db.settings={...db.settings,autoPrintReceipt:autoPrintReceipt.checked,receiptWidth:receiptWidth.value==='80mm'?'80mm':'58mm',shopName:shopName.value.trim()||'Toko UMKM',shopAddress:shopAddress.value.trim(),shopPhone:shopPhone.value.trim(),minStock:Math.max(0,Number(minStock.value)||0)};save();renderSettings();toast('Pengaturan disimpan.')}
-async function saveAccounts(){let au=adminUsername.value.trim(),cu=cashierUsername.value.trim(),ap=adminPassword.value,cp=cashierPassword.value;if(!au||!cu)return toast('Username admin dan kasir wajib diisi.');if(au.toLowerCase()===cu.toLowerCase())return toast('Username admin dan kasir harus berbeda.');if((ap&&ap.length<12)||(cp&&cp.length<12))return toast('Password baru minimal 12 karakter.');db.accounts.admin.username=au;db.accounts.cashier.username=cu;if(ap)db.accounts.admin.password=await passwordHash(ap);if(cp)db.accounts.cashier.password=await passwordHash(cp);save();if(user&&user.role==='admin'){user.name=au;userLabel.textContent='Administrator · '+au;cashierBadge.textContent='Kasir: '+au;}renderSettings();toast('Username dan password berhasil diperbarui.')}
+async function saveAccounts(){let au=adminUsername.value.trim(),cu=cashierUsername.value.trim(),ap=adminPassword.value,cp=cashierPassword.value;if(!au||!cu)return toast('Username admin dan kasir wajib diisi.');if(au.toLowerCase()===cu.toLowerCase())return toast('Username admin dan kasir harus berbeda.');if((ap&&!/^[0-9]{6}$/.test(ap))||(cp&&!/^[0-9]{6}$/.test(cp)))return toast('PIN baru harus tepat 6 angka (0–9).');db.accounts.admin.username=au;db.accounts.cashier.username=cu;if(ap)db.accounts.admin.password=await passwordHash(ap);if(cp)db.accounts.cashier.password=await passwordHash(cp);save();if(user&&user.role==='admin'){user.name=au;userLabel.textContent='Administrator · '+au;cashierBadge.textContent='Kasir: '+au;}renderSettings();toast('Username dan PIN berhasil diperbarui.')}
 const BACKUP_ITERATIONS=310000;
 async function deriveBackupKey(passphrase,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:BACKUP_ITERATIONS,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 function bytesToBase64(bytes){let binary='';new Uint8Array(bytes).forEach(b=>binary+=String.fromCharCode(b));return btoa(binary)}
@@ -453,8 +449,6 @@ async function restoreData(ev){const file=ev.target.files&&ev.target.files[0];if
 function exportCSV(){let rows=[['ID Transaksi','Tanggal','Waktu','Produk','Jumlah','Harga','Total Item','Metode','Total Transaksi','Kasir','Status']];db.transactions.forEach(t=>t.items.forEach(i=>rows.push([t.id,t.date,t.time,i.name,i.qty,i.price,i.qty*i.price,t.method,t.total,t.cashier,t.voided?'Dibatalkan':'Lunas'])));let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='laporan-transaksi-'+today()+'.csv';a.click();URL.revokeObjectURL(a.href)}
 function closeModal(){modalRoot.innerHTML=''}
 load().then(()=>{document.getElementById('loginButton').disabled=false;document.getElementById('loginButton').textContent='Masuk ke aplikasi';document.getElementById('payMethod').addEventListener('change',renderCart);restoreLoginSession();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}).catch(()=>{document.getElementById('loginError').textContent='Browser tidak mendukung penyimpanan password aman. Perbarui browser atau gunakan Chrome/Edge terbaru.';});
-['pointerdown','keydown','touchstart','scroll'].forEach(type=>window.addEventListener(type,touchLoginSession,{passive:true}));
-window.setInterval(checkLoginSessionExpiry,30000);
 </script>
 </body>
 </html>
