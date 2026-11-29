@@ -318,7 +318,7 @@ function checkout(){if(!cart.length)return toast('Keranjang masih kosong.');for(
  let cashPart=allocations.filter(x=>x.method==='Tunai').reduce((a,x)=>a+x.amount,0),received=cashPart>0?(Number(cashReceived.value)||0):0;
  if(received<cashPart)return toast('Uang tunai yang diterima kurang dari bagian pembayaran tunai.');
  let method=mode==='single'?payMethod.value:'Split ('+[...new Set(allocations.map(x=>x.method))].join(' + ')+')',shift=ensureActiveShift();
- let t={id:'TRX-'+Date.now().toString().slice(-8),date:today(),time:new Date().toLocaleTimeString('id-ID'),items:cart.map(x=>({...x})),subtotal:sub,discount:disc,total,method,payments:allocations,cash:cashPart>0?received:total,change:received-cashPart,cashier:user.name,shiftId:shift.id,voided:false};
+ let t={id:'TRX-'+Date.now().toString().slice(-8),date:today(),time:new Date().toLocaleTimeString('id-ID'),items:cart.map(x=>({...x})),subtotal:sub,discount:disc,total,method,payments:allocations,cash:cashPart>0?received:0,change:received-cashPart,cashier:user.name,shiftId:shift.id,voided:false};
  cart.forEach(x=>{let p=db.products.find(p=>p.id===x.id);p.stock-=x.qty});db.transactions.push(t);save();cart=[];cartDiscount.value=0;cashReceived.value='';splitAmountRows=[];splitMode.value='single';renderPOS();renderDashboard();printReceipt(t);toast('Transaksi tersimpan.')}
 function receiptMarkup(t){
  const paperWidth=db.settings.receiptWidth==='80mm'?'80mm':'58mm';
