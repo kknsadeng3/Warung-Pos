@@ -176,6 +176,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
    <button data-page="pos" onclick="go('pos')">▣ &nbsp; Kasir / Penjualan</button>
    <button data-page="products" onclick="go('products')">▤ &nbsp; Produk & Stok</button>
    <button data-page="transactions" onclick="go('transactions')">▧ &nbsp; Riwayat Transaksi</button>
+    <button data-page="cashclose" onclick="go('cashclose')">▣ &nbsp; Tutup Kasir</button>
    <button data-page="expenses" onclick="go('expenses')">↗ &nbsp; Pengeluaran</button>
    <button data-page="reports" onclick="go('reports')">▥ &nbsp; Laporan</button>
    <button data-page="settings" onclick="go('settings')">⚙ &nbsp; Pengaturan & Backup</button>
@@ -220,7 +221,29 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
     <div class="page-head"><div><h1>Riwayat Transaksi</h1><p>Lihat detail, cetak ulang struk, atau batalkan transaksi.</p></div></div>
     <div class="card"><div class="toolbar"><input id="trxSearch" class="search" placeholder="Cari nomor transaksi..." oninput="renderTransactions()"><input id="trxDate" type="date" style="width:auto" onchange="renderTransactions()"><button class="secondary" onclick="document.getElementById('trxDate').value='';renderTransactions()">Reset tanggal</button></div><div id="transactionsTable"></div></div>
    </section>
-   <section id="page-expenses" class="page hidden">
+   <section id="page-cashclose" class="page hidden">
+     <div class="page-head"><div><h1>Tutup Kasir</h1><p>Rekap transaksi kasir hari ini dan cocokkan uang tunai di laci.</p></div><span class="pill" id="cashCloseDate"></span></div>
+     <div class="grid stats">
+      <div class="card"><div class="stat-label">Penjualan hari ini</div><div class="stat-value" id="closeTotalSales">Rp0</div></div>
+      <div class="card"><div class="stat-label">Jumlah transaksi</div><div class="stat-value" id="closeTrxCount">0</div></div>
+      <div class="card"><div class="stat-label">Penjualan tunai</div><div class="stat-value" id="closeCashSales">Rp0</div></div>
+      <div class="card"><div class="stat-label">Pembayaran non-tunai</div><div class="stat-value" id="closeNonCashSales">Rp0</div></div>
+     </div>
+     <div class="card" style="margin-bottom:16px">
+      <h3 class="section-title">Pencocokan uang kas</h3>
+      <div class="form-grid">
+       <div><label>Modal awal laci kas (Rp)</label><input id="closeOpeningCash" type="number" min="0" value="0"></div>
+       <div><label>Uang tunai fisik saat tutup (Rp)</label><input id="closeActualCash" type="number" min="0" placeholder="Hitung uang di laci"></div>
+      </div>
+      <div class="notice" id="closeExpectedInfo" style="margin-top:14px">Uang yang seharusnya ada: Rp0</div>
+      <div class="notice" id="closeDifferenceInfo">Selisih kas: belum dihitung</div>
+      <div class="actions"><button onclick="calculateCashDifference()" class="secondary">Hitung selisih</button><button onclick="submitCashClose()" class="success" id="submitCashCloseBtn">Simpan tutup kasir</button></div>
+      <p class="footer-note">Uang yang diharapkan = modal awal + penjualan tunai. Pembayaran QRIS/transfer tidak dihitung sebagai uang fisik di laci.</p>
+      <div id="cashCloseStatus"></div>
+     </div>
+     <div class="card"><h3 class="section-title">Riwayat tutup kasir</h3><div id="cashCloseHistory"></div></div>
+    </section>
+    <section id="page-expenses" class="page hidden">
     <div class="page-head"><div><h1>Pengeluaran</h1><p>Catat biaya operasional toko di luar modal barang.</p></div><button onclick="openExpense()">＋ Catat pengeluaran</button></div>
     <div class="card"><div id="expensesTable"></div></div>
    </section>
@@ -270,7 +293,7 @@ function toast(s){let el=document.getElementById('toastRoot');el.innerHTML='<div
 async function login(){let u=document.getElementById('loginUser').value.trim(),p=document.getElementById('loginPass').value,role=null;for(const k of Object.keys(db.accounts)){if(db.accounts[k].username===u&&await passwordVerify(p,db.accounts[k].password)){role=k;break}}if(role){user={name:u,role};document.getElementById('loginScreen').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('userLabel').textContent=role==='admin'?'Administrator · '+u:'Kasir · '+u;document.getElementById('cashierBadge').textContent='Kasir: '+u;applyRole();go('dashboard')}else document.getElementById('loginError').textContent='Username atau password salah.'}
 function logout(){user=null;cart=[];document.getElementById('app').classList.add('hidden');document.getElementById('loginScreen').classList.remove('hidden')}
 function applyRole(){document.querySelectorAll('.nav button').forEach(b=>{let adminOnly=['products','expenses','reports','settings'];b.classList.toggle('hidden',user.role!=='admin'&&adminOnly.includes(b.dataset.page))})}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById('page-'+page).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let names={dashboard:'Dashboard',pos:'Kasir / Penjualan',products:'Produk & Stok',transactions:'Riwayat Transaksi',expenses:'Pengeluaran',reports:'Laporan',settings:'Pengaturan'};document.getElementById('pageTitle').textContent=names[page];if(page==='dashboard')renderDashboard();if(page==='pos')renderPOS();if(page==='products')renderProducts();if(page==='transactions')renderTransactions();if(page==='expenses')renderExpenses();if(page==='reports'){setThisMonth(false);renderReports()}if(page==='settings')renderSettings()}
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById('page-'+page).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let names={dashboard:'Dashboard',pos:'Kasir / Penjualan',products:'Produk & Stok',transactions:'Riwayat Transaksi',cashclose:'Tutup Kasir',expenses:'Pengeluaran',reports:'Laporan',settings:'Pengaturan'};document.getElementById('pageTitle').textContent=names[page];if(page==='dashboard')renderDashboard();if(page==='pos')renderPOS();if(page==='products')renderProducts();if(page==='transactions')renderTransactions();if(page==='cashclose')renderCashClose();if(page==='expenses')renderExpenses();if(page==='reports'){setThisMonth(false);renderReports()}if(page==='settings')renderSettings()}
 function renderDashboard(){let ts=db.transactions.filter(t=>t.date===today()&&!t.voided),sales=ts.reduce((a,t)=>a+t.total,0),profit=ts.reduce((a,t)=>a+t.items.reduce((s,i)=>s+(i.price-i.cost)*i.qty,0),0),low=db.products.filter(p=>p.stock<=p.minStock);document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('id-ID',{dateStyle:'full'});dSales.textContent=money(sales);dCount.textContent=ts.length;dProfit.textContent=money(profit);dLow.textContent=low.length;recentTable.innerHTML=ts.length?table(['No. transaksi','Waktu','Total','Pembayaran'],ts.slice(-6).reverse().map(t=>[esc(t.id),esc(t.time),money(t.total),esc(t.method)])):'<div class="empty">Belum ada transaksi hari ini.</div>';lowStockList.innerHTML=low.length?low.slice(0,7).map(p=>`<div class="cart-line"><div><strong>${esc(p.name)}</strong><div class="tiny muted">${esc(p.sku||'Tanpa SKU')}</div></div><span class="pill ${p.stock===0?'red':'amber'}">${p.stock} tersisa</span></div>`).join(''):'<div class="empty">Semua stok dalam kondisi aman.</div>'}
 function table(headers,rows){return '<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
 function renderPOS(){let cats=[...new Set(db.products.map(p=>p.category).filter(Boolean))],sel=posCategory.value;posCategory.innerHTML='<option value="">Semua kategori</option>'+cats.map(c=>`<option ${sel===c?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('');let q=posSearch.value.toLowerCase();let ps=db.products.filter(p=>(!q||(p.name+' '+p.sku).toLowerCase().includes(q))&&(!posCategory.value||p.category===posCategory.value));posProducts.innerHTML=ps.length?ps.map(p=>`<button class="product-tile" onclick="addCart('${p.id}')" ${p.stock<=0?'disabled':''}><span class="pname">${esc(p.name)}</span><span class="pprice">${money(p.price)}</span><span class="pstock">${p.stock<=0?'Stok habis':'Stok: '+p.stock} · ${esc(p.category||'Umum')}</span></button>`).join(''):'<div class="empty">Produk tidak ditemukan. Tambahkan produk di menu Produk & Stok.</div>';renderCart()}
@@ -317,6 +340,35 @@ function reprint(id){let t=db.transactions.find(x=>x.id===id);if(t)printReceipt(
 function voidTransaction(id){if(!confirm('Batalkan transaksi dan kembalikan stok barang?'))return;let t=db.transactions.find(x=>x.id===id);if(!t||t.voided)return;t.voided=true;t.items.forEach(i=>{let p=db.products.find(p=>p.id===i.id);if(p)p.stock+=i.qty});save();renderTransactions();renderProducts();renderDashboard();toast('Transaksi dibatalkan dan stok dikembalikan.')}
 function openExpense(){modalRoot.innerHTML=`<div class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal"><h2>Catat pengeluaran</h2><div class="form-grid"><div class="wide"><label>Nama / keterangan *</label><input id="eName" placeholder="Contoh: listrik, sewa, ongkir"></div><div><label>Kategori</label><select id="eCat"><option>Operasional</option><option>Listrik & Air</option><option>Sewa</option><option>Transportasi</option><option>Gaji</option><option>Lainnya</option></select></div><div><label>Jumlah (Rp) *</label><input id="eAmount" type="number" min="1"></div><div><label>Tanggal</label><input id="eDate" type="date" value="${today()}"></div></div><div class="modal-actions"><button class="secondary" onclick="closeModal()">Batal</button><button onclick="saveExpense()">Simpan</button></div></div></div>`}
 function saveExpense(){let name=eName.value.trim(),amount=Number(eAmount.value);if(!name||amount<=0)return toast('Isi keterangan dan jumlah dengan benar.');db.expenses.push({id:uid(),name,category:eCat.value,amount,date:eDate.value||today()});save();closeModal();renderExpenses();renderReports();toast('Pengeluaran dicatat.')}
+function renderCashClose(){
+ const date=today(),own=db.transactions.filter(t=>t.date===date&&!t.voided&&t.cashier===user.name);
+ const cash=own.filter(t=>t.method==='Tunai').reduce((a,t)=>a+Number(t.total||0),0);
+ const nonCash=own.filter(t=>t.method!=='Tunai').reduce((a,t)=>a+Number(t.total||0),0);
+ const total=cash+nonCash,existing=db.cashSessions.filter(x=>x.date===date&&x.cashier===user.name).slice(-1)[0];
+ cashCloseDate.textContent=new Date().toLocaleDateString('id-ID',{dateStyle:'full'});
+ closeTotalSales.textContent=money(total);closeTrxCount.textContent=own.length;closeCashSales.textContent=money(cash);closeNonCashSales.textContent=money(nonCash);
+ closeOpeningCash.value=existing?existing.openingCash:0;closeActualCash.value=existing?existing.actualCash:'';
+ cashCloseStatus.innerHTML=existing?'<div class="notice">Kasir hari ini sudah ditutup pada '+esc(existing.closedAtLabel)+'.</div>':'<div class="notice">Belum ada penutupan kasir untuk akun ini hari ini.</div>';
+ submitCashCloseBtn.disabled=!!existing;calculateCashDifference();
+ cashCloseHistory.innerHTML=db.cashSessions.length?table(['Tanggal','Kasir','Modal awal','Tunai','Seharusnya','Aktual','Selisih','Waktu tutup'],[...db.cashSessions].slice().reverse().map(x=>[x.date,esc(x.cashier),money(x.openingCash),money(x.cashSales),money(x.expectedCash),money(x.actualCash),money(x.difference),esc(x.closedAtLabel)])):'<div class="empty">Belum ada riwayat tutup kasir.</div>';
+}
+function calculateCashDifference(){
+ const own=db.transactions.filter(t=>t.date===today()&&!t.voided&&t.cashier===user.name);
+ const cash=own.filter(t=>t.method==='Tunai').reduce((a,t)=>a+Number(t.total||0),0);
+ const opening=Math.max(0,Number(closeOpeningCash.value)||0),expected=opening+cash,actual=Number(closeActualCash.value);
+ closeExpectedInfo.textContent='Uang yang seharusnya ada: '+money(expected)+' (modal awal '+money(opening)+' + penjualan tunai '+money(cash)+')';
+ closeDifferenceInfo.textContent=closeActualCash.value===''?'Selisih kas: masukkan jumlah uang fisik terlebih dahulu.':'Selisih kas: '+money(actual-expected)+(actual-expected<0?' (kurang)':actual-expected>0?' (lebih)':' (sesuai)');
+ return {opening,cash,expected,actual};
+}
+function submitCashClose(){
+ if(db.cashSessions.some(x=>x.date===today()&&x.cashier===user.name))return toast('Kasir akun ini sudah ditutup hari ini.');
+ if(closeActualCash.value===''||Number(closeActualCash.value)<0||!Number.isFinite(Number(closeActualCash.value)))return toast('Masukkan jumlah uang tunai fisik dengan benar.');
+ const own=db.transactions.filter(t=>t.date===today()&&!t.voided&&t.cashier===user.name);
+ const nonCash=own.filter(t=>t.method!=='Tunai').reduce((a,t)=>a+Number(t.total||0),0);
+ const calc=calculateCashDifference(),closedAt=new Date();
+ db.cashSessions.push({id:uid(),date:today(),cashier:user.name,openingCash:calc.opening,cashSales:calc.cash,nonCashSales:nonCash,totalSales:calc.cash+nonCash,transactionCount:own.length,expectedCash:calc.expected,actualCash:calc.actual,difference:calc.actual-calc.expected,closedAt:closedAt.toISOString(),closedAtLabel:closedAt.toLocaleTimeString('id-ID')});
+ save();renderCashClose();toast('Penutupan kasir berhasil disimpan.');
+}
 function renderExpenses(){expensesTable.innerHTML=db.expenses.length?table(['Tanggal','Keterangan','Kategori','Jumlah','Aksi'],[...db.expenses].reverse().map(e=>[e.date,esc(e.name),esc(e.category),money(e.amount),`<button class="danger small" onclick="deleteExpense('${e.id}')">Hapus</button>`])):'<div class="empty">Belum ada pengeluaran dicatat.</div>'}
 function deleteExpense(id){if(!confirm('Hapus catatan pengeluaran ini?'))return;db.expenses=db.expenses.filter(e=>e.id!==id);save();renderExpenses();renderReports()}
 function setThisMonth(render=true){let d=new Date();reportStart.value=new Date(d.getFullYear(),d.getMonth(),1).toISOString().slice(0,10);reportEnd.value=today();if(render)renderReports()}
