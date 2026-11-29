@@ -1,0 +1,19 @@
+{
+  "name": "Warung POS UMKM",
+  "short_name": "Warung POS",
+  "description": "Aplikasi kasir dan manajemen stok UMKM dengan penyimpanan lokal.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#111d35",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
