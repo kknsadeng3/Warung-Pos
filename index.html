@@ -235,11 +235,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
     <div class="page-head"><div><h1>Pengaturan & Backup</h1><p>Atur identitas toko dan amankan data secara berkala.</p></div></div>
     <div class="grid two">
      <div class="card"><h3 class="section-title">Identitas toko</h3><div class="form-grid"><div class="wide"><label>Nama toko</label><input id="shopName"></div><div class="wide"><label>Alamat</label><input id="shopAddress"></div><div><label>Nomor telepon</label><input id="shopPhone"></div><div><label>Batas stok minimum default</label><input id="minStock" type="number" min="0"></div></div><button style="margin-top:14px" onclick="saveSettings()">Simpan pengaturan</button></div>
-     <div class="card"><h3 class="section-title">Backup & pemulihan data</h3><p class="muted">Simpan seluruh produk, transaksi, dan pengeluaran sebagai file JSON. File ini dapat dipindahkan ke perangkat lain.</p><div class="actions"><button onclick="backupData()">Unduh backup JSON</button><button class="secondary" onclick="document.getElementById('restoreFile').click()">Pulihkan dari backup</button><input id="restoreFile" type="file" accept=".json,application/json" class="hidden" onchange="restoreData(event)"></div><div class="notice" style="margin-top:15px">Data tersimpan pada browser/perangkat ini. Hapus data browser atau ganti perangkat tanpa backup dapat menyebabkan data hilang.</div></div>
+     <div class="card"><h3 class="section-title">Backup & pemulihan data</h3><p class="muted">Simpan seluruh produk, transaksi, pengeluaran, serta pengaturan akun sebagai file JSON. File backup bersifat rahasia; simpan di tempat aman.</p><div class="actions"><button onclick="backupData()">Unduh backup JSON</button><button class="secondary" onclick="document.getElementById('restoreFile').click()">Pulihkan dari backup</button><input id="restoreFile" type="file" accept=".json,application/json" class="hidden" onchange="restoreData(event)"></div><div class="notice" style="margin-top:15px">Data tersimpan pada browser/perangkat ini. Hapus data browser atau ganti perangkat tanpa backup dapat menyebabkan data hilang.</div></div>
     </div>
     <div class="card" style="margin-top:16px">
      <h3 class="section-title">Kelola akun login</h3>
-     <p class="muted">Ubah username dan password untuk akun admin dan kasir. Simpan perubahan lalu gunakan data login baru saat masuk berikutnya.</p>
+     <p class="muted">Ganti kredensial bawaan admin/kasir sebelum dipakai. Password baru minimal 8 karakter dan disimpan sebagai hash PBKDF2 di browser ini.</p>
      <div class="form-grid account-grid">
       <div><label>Username admin</label><input id="adminUsername" autocomplete="off"></div>
       <div><label>Password admin baru</label><input id="adminPassword" type="password" placeholder="Masukkan password baru"></div>
@@ -247,7 +247,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
       <div><label>Password kasir baru</label><input id="cashierPassword" type="password" placeholder="Masukkan password baru"></div>
      </div>
      <button style="margin-top:14px" onclick="saveAccounts()">Simpan perubahan akun</button>
-     <p class="footer-note">Catatan keamanan: akun disimpan secara lokal di browser/perangkat ini. Fitur ini cocok untuk penggunaan offline satu perangkat, bukan autentikasi aman untuk jaringan atau banyak perangkat.</p>
+     <p class="footer-note">Catatan keamanan: password disimpan sebagai hash, tetapi data usaha tetap berada di penyimpanan lokal browser dan tidak dienkripsi. Login ini bukan pengganti keamanan perangkat atau autentikasi server untuk penggunaan banyak perangkat.</p>
     </div>
    </section>
   </div>
