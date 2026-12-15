@@ -446,10 +446,23 @@ function renderCashClose(){
 function cashReportHTML(session,transactions){
  const paperWidth=db.settings.receiptWidth==='80mm'?'80mm':'58mm';
  const contentWidth=paperWidth==='80mm'?'76mm':'54mm';
- const lines=transactions.map(t=>'<tr><td>'+esc(t.time)+'</td><td>'+esc(t.id)+'</td><td>'+esc(t.method)+'</td><td class="num">'+money(t.total)+'</td><td>'+esc(t.items.map(i=>i.orderNote?i.name+': '+i.orderNote:'').filter(Boolean).join(' | ')||'-')+'</td></tr>').join('');
- const items={};transactions.forEach(t=>t.items.forEach(i=>{items[i.name]=(items[i.name]||0)+i.qty}));
- const products=Object.entries(items).map(([n,q])=>'<tr><td>'+esc(n)+'</td><td class="num">'+q+'</td></tr>').join('');
- return '<!doctype html><html><head><meta charset="utf-8"><title>Laporan penjualan '+esc(session.date)+'</title><style>@page{size:'+paperWidth+' auto;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font:10px monospace;color:#000;width:'+contentWidth+';padding:2mm;margin:0 auto;overflow-wrap:anywhere}h2,h3{text-align:center;margin:4px 0;font-size:11px}p{line-height:1.4;margin:7px 0}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0}td,th{border-bottom:1px dashed #888;padding:3px 1px;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-size:9px}.num{text-align:right;white-space:normal}.sum{font-weight:bold}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style></head><body><h2>'+esc(db.settings.shopName||'Toko UMKM')+'</h2><h3>LAPORAN PENJUALAN KASIR</h3><p>Tanggal: '+esc(session.date)+'<br>Kasir: '+esc(session.cashier)+'<br>Mulai: '+esc(session.startedAtLabel||'-')+'<br>Ditutup: '+esc(session.closedAtLabel||'-')+'</p><table><thead><tr><th>Waktu</th><th>No. transaksi</th><th>Metode</th><th class="num">Total</th><th>Catatan item</th></tr></thead><tbody>'+lines+'</tbody></table><table><tr><td>Total transaksi</td><td class="num">'+transactions.length+'</td></tr><tr><td>Penjualan tunai</td><td class="num">'+money(session.cashSales)+'</td></tr><tr><td>Penjualan non-tunai</td><td class="num">'+money(session.nonCashSales)+'</td></tr><tr class="sum"><td>Total penjualan</td><td class="num">'+money(session.totalSales)+'</td></tr></table><h3>Ringkasan barang terjual</h3><table><thead><tr><th>Barang</th><th class="num">Jumlah</th></tr></thead><tbody>'+products+'</tbody></table><script>window.onload=()=>{window.focus();setTimeout(()=>window.print(),250)};<\/script></body></html>';
+ const paid=transactions.filter(t=>!t.voided);
+ const payments={cash:0,qris:0,edcTransfer:0};
+ paid.forEach(t=>{
+  const rows=Array.isArray(t.payments)&&t.payments.length?t.payments:[{method:t.method,amount:t.total}];
+  rows.forEach(p=>{
+   const method=String(p.method||'').toLowerCase(),amount=Number(p.amount)||0;
+   if(method==='tunai')payments.cash+=amount;
+   else if(method==='qris')payments.qris+=amount;
+   else payments.edcTransfer+=amount;
+  });
+ });
+ const total=payments.cash+payments.qris+payments.edcTransfer;
+ const items={};
+ paid.forEach(t=>(t.items||[]).forEach(i=>{const name=String(i.name||'Barang');items[name]=(items[name]||0)+(Number(i.qty)||0)}));
+ const products=Object.entries(items).sort((a,b)=>a[0].localeCompare(b[0],'id')).map(([n,q])=>'<tr><td>'+esc(n)+'</td><td class="num">'+q+' pcs</td></tr>').join('');
+ const itemCount=Object.values(items).reduce((a,q)=>a+q,0);
+ return '<!doctype html><html><head><meta charset="utf-8"><title>Laporan tutup kasir '+esc(session.date)+'</title><style>@page{size:'+paperWidth+' auto;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font:10px monospace;color:#000;width:'+contentWidth+';padding:2mm;margin:0 auto;overflow-wrap:anywhere}h2,h3{text-align:center;margin:4px 0;font-size:11px}p{line-height:1.4;margin:7px 0}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0}td,th{border-bottom:1px dashed #888;padding:4px 1px;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-size:9px}.num{text-align:right;white-space:normal}.sum{font-weight:bold} .grand{font-size:11px;font-weight:bold;border-top:1px dashed #000}</style></head><body><h2>'+esc(db.settings.shopName||'Toko UMKM')+'</h2><h3>LAPORAN TUTUP KASIR</h3><p>Tanggal: '+esc(session.date||'-')+'<br>Kasir: '+esc(session.cashier||'-')+'<br>Mulai: '+esc(session.startedAtLabel||'-')+'<br>Ditutup: '+esc(session.closedAtLabel||'-')+'</p><table><tbody><tr><td>Total transaksi</td><td class="num">'+paid.length+' transaksi</td></tr><tr><td>Penjualan tunai</td><td class="num">'+money(payments.cash)+'</td></tr><tr><td>Penjualan QRIS</td><td class="num">'+money(payments.qris)+'</td></tr><tr><td>Penjualan EDC/Transfer</td><td class="num">'+money(payments.edcTransfer)+'</td></tr><tr class="grand"><td>TOTAL PENJUALAN</td><td class="num">'+money(total)+'</td></tr></tbody></table><h3>RINGKASAN BARANG TERJUAL</h3><table><thead><tr><th>Nama barang</th><th class="num">Jumlah</th></tr></thead><tbody>'+(products||'<tr><td colspan="2" style="text-align:center">Belum ada barang terjual</td></tr>')+'</tbody></table><p class="sum">Total item terjual: '+itemCount+' pcs</p><h3>TERIMA KASIH</h3><script>window.onload=()=>{window.focus();setTimeout(()=>window.print(),250)};<\\/script></body></html>';
 }
 function printCashSessionReport(id){
  const session=db.cashSessions.find(x=>x.id===id);if(!session)return toast('Laporan sesi tidak ditemukan.');
