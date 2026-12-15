@@ -169,6 +169,43 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   #page-pos #cartLines{max-height:40vh;max-height:40dvh}
 }
 
+
+/* Isolasi area gulir keranjang dari halaman dan panel kasir */
+#page-pos .pos-layout> .card:last-child{
+  min-height:0;
+  align-self:start;
+}
+#page-pos #cartLines{
+  display:block;
+  height: min(48vh, 420px);
+  max-height: min(48vh, 420px);
+  min-height: 90px;
+  overflow-y:scroll !important;
+  overflow-x:hidden !important;
+  overscroll-behavior-y:contain !important;
+  overscroll-behavior-x:none;
+  touch-action:pan-y;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-gutter:stable;
+  contain:layout paint;
+}
+#page-pos #cartLines .cart-line{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+@media(max-width:950px){
+  #page-pos #cartLines{
+    height:min(42dvh,360px);
+    max-height:min(42dvh,360px);
+  }
+}
+@media(max-width:680px){
+  #page-pos #cartLines{
+    height:min(38dvh,300px);
+    max-height:min(38dvh,300px);
+  }
+}
 </style>
 </head>
 <body>
