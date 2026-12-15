@@ -206,6 +206,55 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
     max-height:min(38dvh,300px);
   }
 }
+
+/* Panel keranjang: barang, total, pembayaran, dan pesanan tersimpan
+   bergerak dalam satu area scroll yang terpisah dari daftar produk/menu. */
+#page-pos .pos-layout{
+  align-items:start;
+}
+#page-pos .pos-layout>.card:last-child{
+  height:calc(100dvh - 150px);
+  max-height:calc(100dvh - 150px);
+  min-height:240px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-gutter:stable;
+}
+#page-pos #cartLines{
+  display:block;
+  height:auto !important;
+  max-height:none !important;
+  min-height:0;
+  overflow:visible !important;
+  overscroll-behavior:auto;
+  touch-action:auto;
+  contain:none;
+  padding-right:0;
+}
+#page-pos .pos-layout>.card:last-child .totals,
+#page-pos .pos-layout>.card:last-child #splitPaymentBox,
+#page-pos .pos-layout>.card:last-child #cashField,
+#page-pos .pos-layout>.card:last-child #savedOrdersList{
+  min-width:0;
+}
+@media(max-width:950px){
+  #page-pos .pos-layout>.card:last-child{
+    height:70dvh;
+    max-height:70dvh;
+    min-height:260px;
+  }
+}
+@media(max-width:680px){
+  #page-pos .pos-layout>.card:last-child{
+    height:68dvh;
+    max-height:68dvh;
+    min-height:250px;
+  }
+}
+
 </style>
 </head>
 <body>
