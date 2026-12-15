@@ -174,6 +174,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
    <p id="passwordChangeError" class="tiny" style="color:#c33d4d"></p>
   </div>
   <p id="loginError" class="tiny" style="color:#c33d4d"></p>
+  <button type="button" class="secondary" style="margin-top:10px" onclick="recoverAdminLogin()">Lupa username / PIN admin?</button>
   <p class="tiny muted" style="margin-top:15px">Sesi akan terkunci otomatis setelah 15 menit tanpa aktivitas. Data tersimpan pada browser/perangkat ini.</p>
  </div>
 </div>
@@ -299,6 +300,29 @@ function validSession(saved){return !!(saved&&['admin','cashier'].includes(saved
 function restoreLoginSession(){try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(validSession(saved)){showAppSession(saved);return true}}catch(e){}localStorage.removeItem(SESSION_KEY);return false}
 function loginGuard(){let g={attempts:0,lockedUntil:0};try{g={...g,...JSON.parse(localStorage.getItem(LOGIN_GUARD_KEY)||'{}')}}catch(e){}if(g.lockedUntil>Date.now())return {locked:true,seconds:Math.ceil((g.lockedUntil-Date.now())/1000)};if(g.lockedUntil&&g.lockedUntil<=Date.now())g={attempts:0,lockedUntil:0};return {locked:false,guard:g}}
 function recordLoginFailure(){const state=loginGuard();let g=state.guard||{attempts:0,lockedUntil:0};g.attempts=(g.attempts||0)+1;if(g.attempts>=5){g.attempts=0;g.lockedUntil=Date.now()+60000}localStorage.setItem(LOGIN_GUARD_KEY,JSON.stringify(g));return g.lockedUntil>Date.now()?Math.ceil((g.lockedUntil-Date.now())/1000):0}
+async function recoverAdminLogin(){
+ if(!confirm('Pemulihan ini akan mengganti username dan PIN ADMIN pada browser ini saja. Produk, stok, transaksi, pengeluaran, dan data kas tidak dihapus. Lanjutkan hanya jika ini perangkat milik Anda.'))return;
+ const username=prompt('Masukkan username admin baru (maksimal 40 karakter):');
+ if(username===null)return;
+ const clean=username.trim();
+ if(!clean||clean.length>40)return alert('Username harus diisi dan maksimal 40 karakter.');
+ const pin=prompt('Buat PIN admin baru tepat 6 angka (0–9):');
+ if(pin===null)return;
+ if(!/^[0-9]{6}$/.test(pin))return alert('PIN harus tepat 6 angka.');
+ const confirmPin=prompt('Ulangi PIN admin baru:');
+ if(confirmPin===null)return;
+ if(pin!==confirmPin)return alert('Konfirmasi PIN tidak sama. Pemulihan dibatalkan.');
+ if(db.accounts.cashier&&db.accounts.cashier.username.toLowerCase()===clean.toLowerCase())return alert('Username admin harus berbeda dari username kasir.');
+ db.accounts.admin.username=clean;
+ db.accounts.admin.password=await passwordHash(pin);
+ save();
+ localStorage.removeItem(SESSION_KEY);
+ localStorage.removeItem(LOGIN_GUARD_KEY);
+ document.getElementById('loginUser').value=clean;
+ document.getElementById('loginPass').value='';
+ document.getElementById('loginError').textContent='Akun admin berhasil dipulihkan. Silakan masuk menggunakan username baru dan PIN baru.';
+ alert('Pemulihan akun admin berhasil. Data toko tetap dipertahankan. Silakan login.');
+}
 async function login(){const guard=loginGuard();if(guard.locked){document.getElementById('loginError').textContent='Terlalu banyak percobaan. Coba lagi dalam '+guard.seconds+' detik.';return}
  let u=document.getElementById('loginUser').value.trim(),p=document.getElementById('loginPass').value,role=null;
  for(const k of Object.keys(db.accounts)){if(db.accounts[k].username===u&&await passwordVerify(p,db.accounts[k].password)){role=k;break}}
