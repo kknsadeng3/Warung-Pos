@@ -153,7 +153,23 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 .receipt-thanks{margin-top:18px}
 .receipt-actions{flex-wrap:wrap}
 @media(max-width:480px){.receipt-modal{padding:13px}.receipt-paper{padding:13px 10px;font-size:11px}.receipt-actions button{flex:1 1 100%}}
-\n</style>
+\n
+/* Keranjang penjualan dapat digulir tanpa menggeser ringkasan dan tombol pembayaran */
+#page-pos #cartLines{
+  max-height:min(52vh,460px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  padding-right:5px;
+}
+#page-pos #cartLines .cart-line{min-width:0}
+@media(max-width:680px){
+  #page-pos #cartLines{max-height:40vh;max-height:40dvh}
+}
+
+</style>
 </head>
 <body>
 <div id="loginScreen" class="login-screen">
