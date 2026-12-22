@@ -578,11 +578,20 @@ function checkout(){if(!cart.length)return toast('Keranjang masih kosong.');for(
  let method=mode==='single'?selectedPayMethod:'Split ('+[...new Set(allocations.map(x=>x.method))].join(' + ')+')',shift=ensureActiveShift();
  let t={id:'TRX-'+Date.now().toString().slice(-8),date:today(),time:new Date().toLocaleTimeString('id-ID'),items:cart.map(x=>({...x})),subtotal:sub,discount:disc,total,method,payments:allocations,cash:cashPart>0?received:0,change:received-cashPart,cashier:user.name,shiftId:shift.id,voided:false};
  cart.forEach(x=>{let p=db.products.find(p=>p.id===x.id);p.stock-=x.qty});db.transactions.push(t);save();cart=[];cartDiscount.value=0;cashReceived.value='';splitAmountRows=[];splitMode.value='single';closePaymentModal();renderPOS();renderDashboard();printReceipt(t);toast('Transaksi tersimpan.')}
+function receiptPaymentDetails(t){
+ const payments=Array.isArray(t.payments)&&t.payments.length?t.payments:[{method:t.method==='Tunai'?'Tunai':(t.method||'Pembayaran'),amount:Number(t.total)||0}];
+ const rows=payments.filter(p=>(Number(p.amount)||0)>0).map(p=>({method:p.method||'Pembayaran',amount:Number(p.amount)||0}));
+ const cashAmount=rows.filter(p=>p.method==='Tunai').reduce((a,p)=>a+p.amount,0);
+ return {rows,cashAmount,cashReceived:cashAmount>0?(Number(t.cash)||0):0,change:cashAmount>0?(Number(t.change)||0):0};
+}
 function receiptMarkup(t){
  const paperWidth=db.settings.receiptWidth==='80mm'?'80mm':'58mm';
  const contentWidth=paperWidth==='80mm'?'76mm':'54mm';
  const shop=db.settings,items=t.items.map(i=>'<div style="display:flex;justify-content:space-between;gap:5px"><span>'+esc(i.name)+'<br><small>'+i.qty+' x '+money(i.price)+'</small></span><b>'+money(i.qty*i.price)+'</b></div>').join('<hr>');
- return '<!doctype html><html><head><meta charset="utf-8"><title>Struk pembelian</title><style>@page{size:'+paperWidth+' auto;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font:12px monospace;color:#000;width:'+contentWidth+';padding:2mm;margin:0 auto}center{text-align:center}hr{border:0;border-top:1px dashed #555;margin:7px 0}.row{display:flex;justify-content:space-between;gap:6px;margin:4px 0}.total{font-size:15px;font-weight:bold;border-top:1px dashed #000;padding-top:7px;margin-top:7px}small{font-size:10px}</style></head><body><center><b>'+esc(shop.shopName||'Toko UMKM')+'</b><br>'+esc(shop.shopAddress||'')+'<br>'+esc(shop.shopPhone||'')+'<hr><b>STRUK PEMBELIAN</b><br>'+esc(t.date||'')+'</center><hr>'+items+'<div class="row"><span>Subtotal</span><b>'+money(t.subtotal)+'</b></div><div class="row"><span>Diskon</span><b>'+money(t.discount)+'</b></div><div class="row total"><span>TOTAL</span><b>'+money(t.total)+'</b></div><hr><center>Terima kasih telah berbelanja!</center><script>window.onload=()=>{window.focus();setTimeout(()=>window.print(),250)};<\\/script></body></html>';
+ const payment=receiptPaymentDetails(t);
+ const paymentRows=payment.rows.map(p=>'<div class="row"><span>'+esc(p.method)+'</span><b>'+money(p.amount)+'</b></div>').join('');
+ const cashRows=payment.cashAmount>0?'<div class="row"><span>Uang tunai diterima</span><b>'+money(payment.cashReceived)+'</b></div><div class="row"><span>Kembalian</span><b>'+money(payment.change)+'</b></div>':'';
+ return '<!doctype html><html><head><meta charset="utf-8"><title>Struk pembelian</title><style>@page{size:'+paperWidth+' auto;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font:12px monospace;color:#000;width:'+contentWidth+';padding:2mm;margin:0 auto}center{text-align:center}hr{border:0;border-top:1px dashed #555;margin:7px 0}.row{display:flex;justify-content:space-between;gap:6px;margin:4px 0}.total{font-size:15px;font-weight:bold;border-top:1px dashed #000;padding-top:7px;margin-top:7px}small{font-size:10px}</style></head><body><center><b>'+esc(shop.shopName||'Toko UMKM')+'</b><br>'+esc(shop.shopAddress||'')+'<br>'+esc(shop.shopPhone||'')+'<hr><b>STRUK PEMBELIAN</b><br>'+esc(t.date||'')+'</center><hr>'+items+'<div class="row"><span>Subtotal</span><b>'+money(t.subtotal)+'</b></div><div class="row"><span>Diskon</span><b>'+money(t.discount)+'</b></div><div class="row total"><span>TOTAL</span><b>'+money(t.total)+'</b></div><hr><b>RINCIAN PEMBAYARAN</b>'+paymentRows+cashRows+'<hr><center>Terima kasih telah berbelanja!</center><script>window.onload=()=>{window.focus();setTimeout(()=>window.print(),250)};<\\/script></body></html>';
 }
 function printReceiptNow(id){
  const t=db.transactions.find(x=>x.id===id);if(!t)return toast('Transaksi tidak ditemukan.');
@@ -595,11 +604,14 @@ function printReceipt(t){
 }
 function downloadReceiptPDF(id){
  let t=db.transactions.find(x=>x.id===id);if(!t)return toast('Transaksi tidak ditemukan.');
- let s=db.settings,lines=[s.shopName||'Toko UMKM',s.shopAddress||'',s.shopPhone||'','--------------------------------' ,'STRUK PEMBELIAN',t.date,'--------------------------------'];
+ let s=db.settings,payment=receiptPaymentDetails(t),lines=[s.shopName||'Toko UMKM',s.shopAddress||'',s.shopPhone||'','--------------------------------' ,'STRUK PEMBELIAN',t.date,'--------------------------------'];
  t.items.forEach(i=>{let name=String(i.name||'Produk');while(name.length>27){lines.push(name.slice(0,27));name=name.slice(27)}lines.push(name);lines.push(i.qty+' x '+money(i.price)+' = '+money(i.qty*i.price));});
- lines.push('--------------------------------','Subtotal: '+money(t.subtotal),'Diskon: '+money(t.discount),'TOTAL: '+money(t.total));lines.push('Tunai diterima: '+money(t.cash),'Kembalian: '+money(t.change),'','Terima kasih telah berbelanja!');
+ lines.push('--------------------------------','Subtotal: '+money(t.subtotal),'Diskon: '+money(t.discount),'TOTAL: '+money(t.total),'--------------------------------','RINCIAN PEMBAYARAN');
+ payment.rows.forEach(p=>lines.push(p.method+': '+money(p.amount)));
+ if(payment.cashAmount>0){lines.push('Uang tunai diterima: '+money(payment.cashReceived),'Kembalian: '+money(payment.change));}
+ lines.push('','Terima kasih telah berbelanja!');
  let wrapped=[];lines.forEach(line=>{line=String(line);if(line.length<=34){wrapped.push(line);return}while(line.length>34){wrapped.push(line.slice(0,34));line=line.slice(34)}if(line)wrapped.push(line)});
- const clean=v=>Array.from(String(v??'')).map(ch=>ch==='\\'?'\\\\':ch==='('? '\\(':ch===')'?'\\)':(ch.charCodeAt(0)<32||ch.charCodeAt(0)>126)?'?':ch).join('');
+ const clean=v=>Array.from(String(v??'')).map(ch=>ch==='\\'?'\\\\':ch==='('?'\\(':ch===')'?'\\)':(ch.charCodeAt(0)<32||ch.charCodeAt(0)>126)?'?':ch).join('');
  let pageH=Math.max(300,wrapped.length*14+55),y=pageH-32,commands=['BT','/F1 9 Tf'];
  wrapped.forEach((line,idx)=>{commands.push('1 0 0 1 14 '+y+' Tm ('+clean(line)+') Tj');y-=14;if(idx===0)commands.push('/F1 8 Tf')});
  commands.push('ET');
