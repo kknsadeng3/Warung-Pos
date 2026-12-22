@@ -337,6 +337,31 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 .payment-actions{display:flex;gap:10px;margin-top:22px}
 .payment-actions button{flex:1;min-width:0}
 @media(max-width:520px){.payment-dialog{padding:17px;border-radius:16px}.payment-actions{flex-direction:column}.payment-total strong{font-size:18px}}
+
+/* Scroll terpisah: kerangka aplikasi, isi halaman, dan panel keranjang */
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden!important}
+#app.app{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+#app .main{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#app .topbar{flex:0 0 68px;z-index:20}
+#app .content{flex:1 1 auto;min-height:0;height:0;width:100%;overflow:hidden;display:flex;flex-direction:column}
+#app .page{flex:1 1 auto;min-height:0;height:100%;width:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#page-pos .cart-panel-card{overscroll-behavior-y:contain}
+#page-transactions .card{min-width:0}
+@media(max-width:950px){
+ #app.app{display:flex;flex-direction:column}
+ #app .sidebar{position:fixed;inset:0 auto 0 0;flex:0 0 auto}
+ #app .main{width:100%;height:auto;min-height:0;flex:1 1 auto}
+ #app .topbar{flex-basis:58px}
+ #app .content{padding:clamp(10px,2.5vw,18px)}
+}
+@media(max-width:680px){
+ #app .main{height:auto;min-height:0}
+ #app .content{padding:10px}
+ #page-pos .pos-layout{min-height:0}
+ #page-pos .pos-layout>.cart-panel-card{height:72dvh;max-height:72dvh;min-height:280px}
+ #page-pos .cart-panel-scroll{height:100%;overflow-y:auto!important;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+ #page-transactions .card{overflow:visible}
+}
 </style>
 </head>
 <body>
@@ -711,24 +736,3 @@ load().then(()=>{document.getElementById('loginButton').disabled=false;document.
 </script>
 </body>
 </html>
-
-/* Area kerja aplikasi memiliki scroll sendiri; navigasi dan header tetap diam. */
-html,body{height:100%;min-height:100%;overflow:hidden}
-.app{height:100vh;height:100dvh;min-height:0;overflow:hidden}
-.main{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.topbar{flex:0 0 68px;z-index:20}
-.content{flex:1 1 auto;min-height:0;height:0;overflow:hidden;overscroll-behavior:contain;display:flex;flex-direction:column}
-.page{flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-#page-pos .cart-panel-card{overscroll-behavior-y:contain}
-#page-transactions .card{min-width:0}
-@media(max-width:950px){
- .app{display:flex;flex-direction:column}
- .sidebar{position:relative;top:auto;flex:0 0 auto;width:100%;max-height:none;overflow:hidden}
- .main{width:100%;height:auto;min-height:0;flex:1 1 auto}
- .topbar{flex-basis:58px}
- .content{padding:clamp(10px,2.5vw,18px)}
-}
-@media(max-width:680px){
- .main{height:auto;min-height:0}
- .content{padding:10px}
-}
