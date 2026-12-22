@@ -284,6 +284,48 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 }
 @media(max-width:520px){.topbar-left{gap:8px}.mobile-menu-toggle{padding:8px 10px}}
 
+
+/* Satu area scroll mencakup barang, total, pembayaran, dan pesanan tersimpan */
+#page-pos .cart-panel-card{
+  height:calc(100vh - 150px);
+  height:calc(100dvh - 150px);
+  min-height:260px;
+  overflow:hidden !important;
+  padding:0;
+}
+#page-pos .cart-panel-scroll{
+  width:100%;
+  height:100%;
+  min-height:0;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  padding:17px;
+  touch-action:pan-y;
+}
+#page-pos .cart-panel-scroll #cartLines{
+  height:auto !important;
+  max-height:none !important;
+  min-height:0 !important;
+  overflow:visible !important;
+  contain:none !important;
+  padding-right:0;
+}
+#page-pos .cart-panel-scroll .totals,
+#page-pos .cart-panel-scroll #splitPaymentBox,
+#page-pos .cart-panel-scroll #cashField,
+#page-pos .cart-panel-scroll #savedOrdersList{min-width:0}
+@media(max-width:950px){
+  #page-pos .cart-panel-card{height:72dvh;max-height:72dvh;min-height:300px}
+  #page-pos .cart-panel-scroll{padding:13px}
+}
+@media(max-width:680px){
+  #page-pos .cart-panel-card{height:72dvh;max-height:72dvh;min-height:280px}
+  #page-pos .cart-panel-scroll{padding:11px}
+}
+
 </style>
 </head>
 <body>
@@ -345,14 +387,14 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
     <div class="page-head"><div><h1>Kasir / Penjualan</h1><p>Pilih produk, masukkan jumlah, lalu selesaikan pembayaran.</p></div><span class="pill" id="cashierBadge">Kasir</span></div>
     <div class="pos-layout">
      <div class="card"><div class="toolbar"><input class="search" id="posSearch" placeholder="Cari nama / SKU produk..." oninput="renderPOS()"><select id="posCategory" onchange="renderPOS()"><option value="">Semua kategori</option></select></div><div id="posProducts" class="product-grid"></div></div>
-     <div class="card"><h3 class="section-title">Keranjang</h3><div id="cartLines"><div class="empty">Belum ada produk dipilih.</div></div><div class="totals">
+     <div class="card cart-panel-card"><div class="cart-panel-scroll"><h3 class="section-title">Keranjang</h3><div id="cartLines"><div class="empty">Belum ada produk dipilih.</div></div><div class="totals">
       <div class="total-row"><span>Subtotal</span><strong id="cartSubtotal">Rp0</strong></div>
       <div class="total-row"><span>Diskon transaksi</span><input id="cartDiscount" type="number" min="0" value="0" style="width:105px;text-align:right;padding:6px" oninput="renderCart()"></div>
       <div class="total-row grand"><span>Total</span><span id="cartTotal">Rp0</span></div>
      </div><div style="margin-top:14px"><label>Jenis pembayaran</label><select id="splitMode" onchange="splitAmountRows=[];renderCart()"><option value="single">Satu metode pembayaran</option><option value="item">Split payment per barang</option><option value="amount">Split payment per nominal</option></select></div><div id="splitPaymentBox" style="margin-top:10px"><label>Metode pembayaran</label><select id="payMethod" onchange="selectedPayMethod=this.value;renderCart()"><option value="Tunai">Tunai</option><option value="QRIS">QRIS</option><option value="Transfer">Transfer</option><option value="Debit/Kredit">Debit/Kredit</option></select></div>
      <div id="cashField" style="margin-top:10px"><label>Uang tunai diterima (Rp)</label><input id="cashReceived" type="number" min="0" placeholder="Masukkan nominal tunai" oninput="renderCart()"><div class="total-row" style="margin-top:8px"><span>Kembalian</span><strong id="changeDue">Rp0</strong></div></div>
      <button class="success" style="width:100%;margin-top:14px" onclick="checkout()">Selesaikan & Simpan Transaksi</button><button class="secondary" style="width:100%;margin-top:8px" onclick="saveCurrentOrder()">Simpan Pesanan</button><button class="secondary" style="width:100%;margin-top:8px" onclick="clearCart()">Kosongkan keranjang</button><div class="card" style="margin-top:14px;padding:12px"><h3 class="section-title">Pesanan tersimpan</h3><div id="savedOrdersList"></div></div>
-     </div>
+     </div></div>
     </div>
    </section>
    <section id="page-products" class="page hidden">
