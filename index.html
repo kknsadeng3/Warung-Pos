@@ -326,6 +326,17 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   #page-pos .cart-panel-scroll{padding:11px}
 }
 
+/* Pop-up pembayaran setelah pesanan dimasukkan ke keranjang */
+.payment-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(9,18,34,.62);backdrop-filter:blur(3px)}
+.payment-modal.hidden{display:none}
+.payment-dialog{width:min(100%,520px);max-height:min(88dvh,760px);overflow-y:auto;background:var(--card,#fff);color:var(--text,#172033);border-radius:18px;padding:22px;box-shadow:0 24px 70px #07122555}
+.payment-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.payment-dialog-head h2{margin:0 0 4px;font-size:21px}
+.payment-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;margin-top:16px;border-radius:12px;background:var(--soft,#f1f5f9)}
+.payment-total strong{font-size:21px}
+.payment-actions{display:flex;gap:10px;margin-top:22px}
+.payment-actions button{flex:1;min-width:0}
+@media(max-width:520px){.payment-dialog{padding:17px;border-radius:16px}.payment-actions{flex-direction:column}.payment-total strong{font-size:18px}}
 </style>
 </head>
 <body>
@@ -391,10 +402,20 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
       <div class="total-row"><span>Subtotal</span><strong id="cartSubtotal">Rp0</strong></div>
       <div class="total-row"><span>Diskon transaksi</span><input id="cartDiscount" type="number" min="0" value="0" style="width:105px;text-align:right;padding:6px" oninput="renderCart()"></div>
       <div class="total-row grand"><span>Total</span><span id="cartTotal">Rp0</span></div>
-     </div><div style="margin-top:14px"><label>Jenis pembayaran</label><select id="splitMode" onchange="splitAmountRows=[];renderCart()"><option value="single">Satu metode pembayaran</option><option value="item">Split payment per barang</option><option value="amount">Split payment per nominal</option></select></div><div id="splitPaymentBox" style="margin-top:10px"><label>Metode pembayaran</label><select id="payMethod" onchange="selectedPayMethod=this.value;renderCart()"><option value="Tunai">Tunai</option><option value="QRIS">QRIS</option><option value="Transfer">Transfer</option><option value="Debit/Kredit">Debit/Kredit</option></select></div>
-     <div id="cashField" style="margin-top:10px"><label>Uang tunai diterima (Rp)</label><input id="cashReceived" type="number" min="0" placeholder="Masukkan nominal tunai" oninput="renderCart()"><div class="total-row" style="margin-top:8px"><span>Kembalian</span><strong id="changeDue">Rp0</strong></div></div>
-     <button class="success" style="width:100%;margin-top:14px" onclick="checkout()">Selesaikan & Simpan Transaksi</button><button class="secondary" style="width:100%;margin-top:8px" onclick="saveCurrentOrder()">Simpan Pesanan</button><button class="secondary" style="width:100%;margin-top:8px" onclick="clearCart()">Kosongkan keranjang</button><div class="card" style="margin-top:14px;padding:12px"><h3 class="section-title">Pesanan tersimpan</h3><div id="savedOrdersList"></div></div>
+     </div>
+     <button class="success" id="openPaymentBtn" style="width:100%;margin-top:14px" onclick="openPaymentModal()" disabled>💳 Lanjut ke Pembayaran</button>
+     <button class="secondary" style="width:100%;margin-top:8px" onclick="saveCurrentOrder()">Simpan Pesanan</button><button class="secondary" style="width:100%;margin-top:8px" onclick="clearCart()">Kosongkan keranjang</button><div class="card" style="margin-top:14px;padding:12px"><h3 class="section-title">Pesanan tersimpan</h3><div id="savedOrdersList"></div></div>
      </div></div>
+    </div>
+    <div id="paymentModal" class="payment-modal hidden" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle" onclick="if(event.target===this)closePaymentModal()">
+     <div class="payment-dialog">
+      <div class="payment-dialog-head"><div><h2 id="paymentModalTitle">Pembayaran</h2><p class="muted tiny">Periksa total dan pilih metode pembayaran.</p></div><button type="button" class="secondary small" onclick="closePaymentModal()" aria-label="Tutup">✕</button></div>
+      <div class="payment-total"><span>Total yang harus dibayar</span><strong id="paymentModalTotal">Rp0</strong></div>
+      <div style="margin-top:14px"><label>Jenis pembayaran</label><select id="splitMode" onchange="splitAmountRows=[];renderCart()"><option value="single">Satu metode pembayaran</option><option value="item">Split payment per barang</option><option value="amount">Split payment per nominal</option></select></div>
+      <div id="splitPaymentBox" style="margin-top:10px"><label>Metode pembayaran</label><select id="payMethod" onchange="selectedPayMethod=this.value;renderCart()"><option value="Tunai">Tunai</option><option value="QRIS">QRIS</option><option value="Transfer">Transfer</option><option value="Debit/Kredit">Debit/Kredit</option></select></div>
+      <div id="cashField" style="margin-top:10px"><label>Uang tunai diterima (Rp)</label><input id="cashReceived" type="number" min="0" placeholder="Masukkan nominal tunai" oninput="renderCart()"><div class="total-row" style="margin-top:8px"><span>Kembalian</span><strong id="changeDue">Rp0</strong></div></div>
+      <div class="payment-actions"><button type="button" class="secondary" onclick="closePaymentModal()">Kembali ke Keranjang</button><button type="button" class="success" onclick="checkout()">Selesaikan & Simpan Transaksi</button></div>
+     </div>
     </div>
    </section>
    <section id="page-products" class="page hidden">
@@ -529,12 +550,14 @@ function setItemPayment(id,method){let x=cart.find(i=>i.id===id);if(x)x.paymentM
 function addSplitAmountRow(){splitAmountRows.push({method:'Tunai',amount:0});renderCart()}
 function updateSplitAmount(index,key,value){if(splitAmountRows[index])splitAmountRows[index][key]=key==='amount'?Math.max(0,Number(value)||0):value;renderCart()}
 function removeSplitAmountRow(index){splitAmountRows.splice(index,1);renderCart()}
-function renderCart(){let el=document.getElementById('cartLines');el.innerHTML=cart.length?cart.map(x=>`<div class="cart-line"><div><strong>${esc(x.name)}</strong><div class="tiny muted">${money(x.price)} × ${x.qty}</div><div class="qty" style="margin-top:7px"><button onclick="changeQty('${x.id}',-1)">−</button><input type="number" min="1" value="${x.qty}" onchange="setQty('${x.id}',this.value)"><button onclick="changeQty('${x.id}',1)">＋</button></div><div class="field" style="margin-top:8px"><label>Catatan item</label><textarea rows="2" placeholder="Catatan khusus untuk ${esc(x.name)}" oninput="updateCartItemNote('${x.id}',this.value)">${esc(x.orderNote||'')}</textarea></div></div><div class="right"><strong>${money(x.price*x.qty)}</strong><br><button class="danger small" style="margin-top:7px" onclick="changeQty('${x.id}',-${x.qty})">Hapus</button></div></div>`).join(''):'<div class="empty">Belum ada produk dipilih.</div>';let sub=subtotal(),disc=Math.max(0,Math.min(sub,Number(cartDiscount.value)||0)),total=sub-disc;cartSubtotal.textContent=money(sub);cartTotal.textContent=money(total);renderSplitPaymentBox(total);let alloc=splitRows(),cashPart=alloc.filter(x=>x.method==='Tunai').reduce((a,x)=>a+x.amount,0),cash=Number(cashReceived.value)||0;cashField.classList.toggle('hidden',splitMode.value==='single'?selectedPayMethod!=='Tunai':cashPart<=0);changeDue.textContent=money(Math.max(0,cash-cashPart));renderSavedOrders()}
-function saveCurrentOrder(){if(!cart.length)return toast('Keranjang masih kosong.');let name=prompt('Beri nama pesanan, misalnya Meja 2 atau Pesanan Budi:');if(name===null)return;name=name.trim()||('Pesanan '+(db.savedOrders.length+1));db.savedOrders.push({id:uid(),name,cart:cart.map(x=>({...x})),discount:Number(cartDiscount.value)||0,createdAt:new Date().toISOString(),cashier:user.name});save();cart=[];cartDiscount.value=0;cashReceived.value='';renderPOS();toast('Pesanan berhasil disimpan.')}
+function renderCart(){let el=document.getElementById('cartLines');el.innerHTML=cart.length?cart.map(x=>`<div class="cart-line"><div><strong>${esc(x.name)}</strong><div class="tiny muted">${money(x.price)} × ${x.qty}</div><div class="qty" style="margin-top:7px"><button onclick="changeQty('${x.id}',-1)">−</button><input type="number" min="1" value="${x.qty}" onchange="setQty('${x.id}',this.value)"><button onclick="changeQty('${x.id}',1)">＋</button></div><div class="field" style="margin-top:8px"><label>Catatan item</label><textarea rows="2" placeholder="Catatan khusus untuk ${esc(x.name)}" oninput="updateCartItemNote('${x.id}',this.value)">${esc(x.orderNote||'')}</textarea></div></div><div class="right"><strong>${money(x.price*x.qty)}</strong><br><button class="danger small" style="margin-top:7px" onclick="changeQty('${x.id}',-${x.qty})">Hapus</button></div></div>`).join(''):'<div class="empty">Belum ada produk dipilih.</div>';let sub=subtotal(),disc=Math.max(0,Math.min(sub,Number(cartDiscount.value)||0)),total=sub-disc;cartSubtotal.textContent=money(sub);cartTotal.textContent=money(total);let payBtn=document.getElementById('openPaymentBtn');if(payBtn)payBtn.disabled=!cart.length;let modalTotal=document.getElementById('paymentModalTotal');if(modalTotal)modalTotal.textContent=money(total);renderSplitPaymentBox(total);let alloc=splitRows(),cashPart=alloc.filter(x=>x.method==='Tunai').reduce((a,x)=>a+x.amount,0),cash=Number(cashReceived.value)||0;cashField.classList.toggle('hidden',splitMode.value==='single'?selectedPayMethod!=='Tunai':cashPart<=0);changeDue.textContent=money(Math.max(0,cash-cashPart));renderSavedOrders()}
+function saveCurrentOrder(){if(!cart.length)return toast('Keranjang masih kosong.');let name=prompt('Beri nama pesanan, misalnya Meja 2 atau Pesanan Budi:');if(name===null)return;name=name.trim()||('Pesanan '+(db.savedOrders.length+1));db.savedOrders.push({id:uid(),name,cart:cart.map(x=>({...x})),discount:Number(cartDiscount.value)||0,createdAt:new Date().toISOString(),cashier:user.name});save();cart=[];cartDiscount.value=0;cashReceived.value='';closePaymentModal();renderPOS();toast('Pesanan berhasil disimpan.')}
 function renderSavedOrders(){let el=document.getElementById('savedOrdersList');if(!el)return;el.innerHTML=db.savedOrders.length?db.savedOrders.slice().reverse().map(o=>'<div class="cart-line"><div><strong>'+esc(o.name)+'</strong><div class="tiny muted">'+o.cart.length+' jenis barang · '+money(o.cart.reduce((a,x)=>a+x.price*x.qty,0))+'</div></div><div class="actions"><button class="secondary small" onclick="loadSavedOrder(\''+o.id+'\')">Buka</button><button class="danger small" onclick="deleteSavedOrder(\''+o.id+'\')">Hapus</button></div></div>').join(''):'<div class="empty">Belum ada pesanan tersimpan.</div>'}
 function loadSavedOrder(id){if(cart.length&&!confirm('Keranjang saat ini akan diganti dengan pesanan tersimpan. Lanjutkan?'))return;let o=db.savedOrders.find(x=>x.id===id);if(!o)return;cart=o.cart.map(x=>({...x}));cartDiscount.value=o.discount||0;db.savedOrders=db.savedOrders.filter(x=>x.id!==id);save();renderPOS();toast('Pesanan dibuka kembali.')}
 function deleteSavedOrder(id){if(!confirm('Hapus pesanan tersimpan ini?'))return;db.savedOrders=db.savedOrders.filter(x=>x.id!==id);save();renderSavedOrders()}
-function clearCart(){cart=[];cartDiscount.value=0;cashReceived.value='';renderCart()}
+function openPaymentModal(){if(!cart.length)return toast('Masukkan pesanan ke keranjang terlebih dahulu.');renderCart();document.getElementById('paymentModal').classList.remove('hidden');}
+function closePaymentModal(){document.getElementById('paymentModal').classList.add('hidden')}
+function clearCart(){closePaymentModal();cart=[];cartDiscount.value=0;cashReceived.value='';renderCart()}
 function checkout(){if(!cart.length)return toast('Keranjang masih kosong.');for(let x of cart){let p=db.products.find(p=>p.id===x.id);if(!p||p.stock<x.qty)return toast('Stok '+x.name+' tidak mencukupi.')}
  let sub=subtotal(),disc=Math.max(0,Math.min(sub,Number(cartDiscount.value)||0)),total=sub-disc,mode=splitMode.value,allocations=splitRows().filter(x=>x.amount>0);
  if(allocations.reduce((a,x)=>a+x.amount,0)!==total)return toast('Alokasi pembayaran harus sama persis dengan total transaksi.');
@@ -542,7 +565,7 @@ function checkout(){if(!cart.length)return toast('Keranjang masih kosong.');for(
  if(received<cashPart)return toast('Uang tunai yang diterima kurang dari bagian pembayaran tunai.');
  let method=mode==='single'?selectedPayMethod:'Split ('+[...new Set(allocations.map(x=>x.method))].join(' + ')+')',shift=ensureActiveShift();
  let t={id:'TRX-'+Date.now().toString().slice(-8),date:today(),time:new Date().toLocaleTimeString('id-ID'),items:cart.map(x=>({...x})),subtotal:sub,discount:disc,total,method,payments:allocations,cash:cashPart>0?received:0,change:received-cashPart,cashier:user.name,shiftId:shift.id,voided:false};
- cart.forEach(x=>{let p=db.products.find(p=>p.id===x.id);p.stock-=x.qty});db.transactions.push(t);save();cart=[];cartDiscount.value=0;cashReceived.value='';splitAmountRows=[];splitMode.value='single';renderPOS();renderDashboard();printReceipt(t);toast('Transaksi tersimpan.')}
+ cart.forEach(x=>{let p=db.products.find(p=>p.id===x.id);p.stock-=x.qty});db.transactions.push(t);save();cart=[];cartDiscount.value=0;cashReceived.value='';splitAmountRows=[];splitMode.value='single';closePaymentModal();renderPOS();renderDashboard();printReceipt(t);toast('Transaksi tersimpan.')}
 function receiptMarkup(t){
  const paperWidth=db.settings.receiptWidth==='80mm'?'80mm':'58mm';
  const contentWidth=paperWidth==='80mm'?'76mm':'54mm';
