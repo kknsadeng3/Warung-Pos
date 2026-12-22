@@ -255,6 +255,35 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   }
 }
 
+
+/* Menu ponsel menggunakan sidebar vertikal seperti tampilan laptop */
+.topbar-left{display:flex;align-items:center;gap:10px;min-width:0}
+.mobile-menu-toggle{display:none}
+.mobile-menu-overlay{display:none}
+@media(max-width:950px){
+  .mobile-menu-toggle{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  #app .sidebar{
+    position:fixed;inset:0 auto 0 0;width:min(270px,82vw);max-width:82vw;
+    height:100dvh;min-height:100dvh;padding:20px 14px;gap:16px;overflow-y:auto;
+    z-index:31;transform:translateX(-105%);transition:transform .22s ease;
+    box-shadow:12px 0 32px #0b173344;
+  }
+  #app.mobile-menu-open .sidebar{transform:translateX(0)}
+  #app .sidebar .brand{padding:6px 10px}
+  #app .sidebar .shopname,#app .sidebar .sidebar-foot{display:block}
+  #app .sidebar .nav{
+    display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;
+    max-width:100%;overflow:visible;padding:0;
+  }
+  #app .sidebar .nav button{
+    display:block;width:100%;flex:0 0 auto;text-align:left;white-space:normal;
+    font-size:14px;padding:11px 12px;min-height:44px;
+  }
+  #app .sidebar .sidebar-foot{margin-top:auto}
+  .mobile-menu-overlay.show{display:block;position:fixed;inset:0;z-index:30;background:#07122580}
+}
+@media(max-width:520px){.topbar-left{gap:8px}.mobile-menu-toggle{padding:8px 10px}}
+
 </style>
 </head>
 <body>
@@ -295,8 +324,9 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   </nav>
   <div class="sidebar-foot">Data disimpan di browser/perangkat ini.<br>Gunakan backup secara berkala.</div>
  </aside>
+ <div id="mobileMenuOverlay" class="mobile-menu-overlay" onclick="toggleMobileMenu(false)"></div>
  <main class="main">
-  <header class="topbar"><strong id="pageTitle">Dashboard</strong><div class="top-actions"><span class="muted tiny" id="userLabel"></span><button class="secondary small" onclick="logout()">Keluar</button></div></header>
+  <header class="topbar"><div class="topbar-left"><button type="button" class="mobile-menu-toggle secondary small" aria-label="Buka menu" onclick="toggleMobileMenu()">☰ Menu</button><strong id="pageTitle">Dashboard</strong></div><div class="top-actions"><span class="muted tiny" id="userLabel"></span><button class="secondary small" onclick="logout()">Keluar</button></div></header>
   <div class="content">
    <section id="page-dashboard" class="page">
     <div class="page-head"><div><h1>Dashboard</h1><p>Ringkasan aktivitas toko hari ini.</p></div><span class="pill green" id="todayLabel"></span></div>
@@ -436,7 +466,8 @@ async function login(){const guard=loginGuard();if(guard.locked){document.getEle
 async function completeForcedPasswordChange(){if(!pendingPasswordChange)return;const p=document.getElementById('newLoginPassword').value,c=document.getElementById('confirmLoginPassword').value,err=document.getElementById('passwordChangeError');if(!/^[0-9]{6}$/.test(p)){err.textContent='PIN harus tepat 6 angka (0–9).';return}if(p!==c){err.textContent='Konfirmasi PIN tidak sama.';return}const {name,role}=pendingPasswordChange;db.accounts[role].password=await passwordHash(p);save();pendingPasswordChange=null;document.getElementById('newLoginPassword').value='';document.getElementById('confirmLoginPassword').value='';showAppSession(createLoginSession(name,role))}
 function logout(){localStorage.removeItem(SESSION_KEY);user=null;cart=[];pendingPasswordChange=null;document.getElementById('app').classList.add('hidden');document.getElementById('loginScreen').classList.remove('hidden');document.getElementById('loginFields').classList.remove('hidden');document.getElementById('passwordChangePanel').classList.add('hidden');document.getElementById('loginPass').value='';document.getElementById('loginError').textContent='';}
 function applyRole(){document.querySelectorAll('.nav button').forEach(b=>{let adminOnly=['products','expenses','reports','settings'];b.classList.toggle('hidden',user.role!=='admin'&&adminOnly.includes(b.dataset.page))})}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById('page-'+page).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let names={dashboard:'Dashboard',pos:'Kasir / Penjualan',products:'Produk & Stok',transactions:'Riwayat Transaksi',cashclose:'Tutup Kasir',expenses:'Pengeluaran',reports:'Laporan',settings:'Pengaturan'};document.getElementById('pageTitle').textContent=names[page];if(page==='dashboard')renderDashboard();if(page==='pos')renderPOS();if(page==='products')renderProducts();if(page==='transactions')renderTransactions();if(page==='cashclose')renderCashClose();if(page==='expenses')renderExpenses();if(page==='reports'){setThisMonth(false);renderReports()}if(page==='settings')renderSettings()}
+function toggleMobileMenu(force){let open=typeof force==='boolean'?force:!document.getElementById('app').classList.contains('mobile-menu-open');document.getElementById('app').classList.toggle('mobile-menu-open',open);document.getElementById('mobileMenuOverlay').classList.toggle('show',open)}
+function go(page){toggleMobileMenu(false);document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById('page-'+page).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));let names={dashboard:'Dashboard',pos:'Kasir / Penjualan',products:'Produk & Stok',transactions:'Riwayat Transaksi',cashclose:'Tutup Kasir',expenses:'Pengeluaran',reports:'Laporan',settings:'Pengaturan'};document.getElementById('pageTitle').textContent=names[page];if(page==='dashboard')renderDashboard();if(page==='pos')renderPOS();if(page==='products')renderProducts();if(page==='transactions')renderTransactions();if(page==='cashclose')renderCashClose();if(page==='expenses')renderExpenses();if(page==='reports'){setThisMonth(false);renderReports()}if(page==='settings')renderSettings()}
 function renderDashboard(){const shift=ensureActiveShift(),ts=getShiftTransactions(shift),sales=ts.reduce((a,t)=>a+t.total,0),profit=ts.reduce((a,t)=>a+t.items.reduce((s,i)=>s+(i.price-i.cost)*i.qty,0),0),low=db.products.filter(p=>p.stock<=p.minStock);document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('id-ID',{dateStyle:'full'});dSales.textContent=money(sales);dCount.textContent=ts.length;dProfit.textContent=money(profit);dLow.textContent=low.length;recentTable.innerHTML=ts.length?table(['No. transaksi','Waktu','Total','Pembayaran'],ts.slice(-6).reverse().map(t=>[esc(t.id),esc(t.time),money(t.total),esc(t.method)])):'<div class="empty">Belum ada transaksi hari ini.</div>';lowStockList.innerHTML=low.length?low.slice(0,7).map(p=>`<div class="cart-line"><div><strong>${esc(p.name)}</strong><div class="tiny muted">${esc(p.sku||'Tanpa SKU')}</div></div><span class="pill ${p.stock===0?'red':'amber'}">${p.stock} tersisa</span></div>`).join(''):'<div class="empty">Semua stok dalam kondisi aman.</div>'}
 function table(headers,rows){return '<div class="table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
 function renderPOS(){let cats=[...new Set(db.products.map(p=>p.category).filter(Boolean))],sel=posCategory.value;posCategory.innerHTML='<option value="">Semua kategori</option>'+cats.map(c=>`<option ${sel===c?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('');let q=posSearch.value.toLowerCase();let ps=db.products.filter(p=>(!q||(p.name+' '+p.sku).toLowerCase().includes(q))&&(!posCategory.value||p.category===posCategory.value));posProducts.innerHTML=ps.length?ps.map(p=>`<button class="product-tile" onclick="addCart('${p.id}')" ${p.stock<=0?'disabled':''}><span class="pname">${esc(p.name)}</span><span class="pprice">${money(p.price)}</span><span class="pstock">${p.stock<=0?'Stok habis':'Stok: '+p.stock} · ${esc(p.category||'Umum')}</span></button>`).join(''):'<div class="empty">Produk tidak ditemukan. Tambahkan produk di menu Produk & Stok.</div>';renderCart()}
